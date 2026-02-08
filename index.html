@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Physics of the Fastball Quiz</title>
+    <style>
+        :root {
+            --baseball-red: #ba0c2f;
+            --baseball-blue: #002d72;
+            --field-green: #2d5a27;
+            --dirt-tan: #d2b48c;
+            --stadium-white: #f4f4f4;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--baseball-blue);
+            color: #333;
+            margin: 0;
+            padding: 0;
+            font-size: 24px;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden; /* Prevent browser scrolling */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: linear-gradient(rgba(0,45,114,0.8), rgba(0,45,114,0.8)), url('https://www.transparenttextures.com/patterns/leather.png');
+        }
+
+        .main-container {
+            position: relative;
+            width: 95%;
+            height: 90%;
+            max-width: 1200px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .card {
+            background-color: var(--stadium-white);
+            width: 80%;
+            height: 100%;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 8px solid var(--baseball-red);
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            z-index: 10;
+        }
+
+        .header {
+            text-align: center;
+            border-bottom: 3px solid var(--baseball-blue);
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            color: var(--baseball-blue);
+            text-transform: uppercase;
+            font-weight: 900;
+            flex-shrink: 0;
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            overflow-y: auto; /* Internal scrolling only if content is huge */
+        }
+
+        .screen.active { display: flex; }
+
+        /* Navigation Arrows */
+        .nav-arrow {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: var(--baseball-red);
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 40px;
+            font-weight: bold;
+            border: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            z-index: 20;
+            user-select: none;
+        }
+
+        .nav-arrow:hover { background: #d11139; }
+        .nav-arrow.disabled { background: #888; cursor: not-allowed; opacity: 0.5; }
+        .prev-arrow { left: 0; }
+        .next-arrow { right: 0; }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            font-size: 24px;
+            border: 3px solid var(--baseball-blue);
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background-color: var(--baseball-red);
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 50px;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            box-shadow: 0 4px 0 #8c0923;
+        }
+
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 #8c0923; }
+
+        .question-text { font-weight: bold; margin-bottom: 20px; }
+        .instruction { color: var(--baseball-red); margin-bottom: 10px; }
+        
+        .option-item {
+            background: #fff;
+            border: 2px solid #ddd;
+            padding: 12px 20px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+        .option-item:hover { border-color: var(--baseball-blue); background: #f0f7ff; }
+        .option-item.selected { border-color: var(--baseball-blue); background: #e0f0ff; box-shadow: inset 0 0 5px rgba(0,0,0,0.1); }
+
+        input[type="radio"] { transform: scale(1.5); margin-right: 15px; }
+
+        /* Ordering List */
+        .order-list { list-style: none; padding: 0; }
+        .order-item {
+            background: var(--dirt-tan);
+            padding: 10px 15px;
+            margin: 5px 0;
+            border: 2px solid #8b7355;
+            border-radius: 8px;
+            cursor: move;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+        }
+
+        /* Result Styles */
+        .performance-container {
+            width: 100%;
+            background: #ddd;
+            height: 35px;
+            border-radius: 20px;
+            margin: 15px 0;
+            border: 2px solid var(--baseball-blue);
+            overflow: hidden;
+        }
+        .performance-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #8bc34a);
+            width: 0%;
+            transition: width 1s ease-in-out;
+        }
+        .score-display { font-size: 40px; font-weight: 900; text-align: center; color: var(--baseball-blue); }
+
+        .capture-area { padding: 15px; border: 3px solid var(--baseball-blue); background: white; border-radius: 10px; }
+
+        @media print {
+            .nav-arrow, .hidden-print { display: none !important; }
+            body { background: white; }
+            .card { border: none; width: 100%; height: auto; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <button class="nav-arrow prev-arrow disabled" id="prev-btn" onclick="nav(-1)">&#10094;</button>
+    
+    <div class="card">
+        <div class="header" id="quiz-header">Physics of the Fastball</div>
+
+        <!-- START SCREEN -->
+        <div id="screen-start" class="screen active">
+            <div style="margin: auto; text-align: center; width: 100%;">
+                <p><strong>INSTRUCTIONS: Enter your first and last name to begin the challenge.</strong></p>
+                <input type="text" id="student-name" placeholder="Full Name (First and Last)">
+                <button class="btn" onclick="startQuiz()">Batter Up!</button>
+            </div>
+        </div>
+
+        <!-- QUESTION SCREEN -->
+        <div id="screen-quiz" class="screen">
+            <div id="question-content" style="margin-top: 10px;">
+                <!-- Question content injected here -->
+            </div>
+        </div>
+
+        <!-- RESULT SCREEN -->
+        <div id="screen-result" class="screen">
+            <div id="capture-zone" class="capture-area">
+                <h2 style="text-align:center; margin: 5px 0;">OFFICIAL BOX SCORE</h2>
+                <p><strong>PLAYER:</strong> <span id="res-name"></span></p>
+                <div class="score-display" id="res-points">0 / 16</div>
+                <div class="performance-container"><div id="res-bar" class="performance-bar"></div></div>
+                <p style="text-align:center; font-weight:bold; margin: 0;" id="res-percent">0%</p>
+            </div>
+            <div class="hidden-print" style="margin-top: 20px; text-align: center;">
+                <button class="btn" onclick="window.print()">Capture Screen</button>
+                <button class="btn" style="background:#555; margin-left:10px;" onclick="location.reload()">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <button class="nav-arrow next-arrow disabled" id="next-btn" onclick="nav(1)">&#10095;</button>
+</div>
+
+<script>
+    const questions = [
+        { q: "According to Robert Adair, hitting a big league fastball is...", options: ["A simple reflex", "Clearly impossible", "Mostly about eyesight", "A matter of luck"], correct: 1 },
+        { q: "How many milliseconds does it take a 90 mph fastball to reach the plate?", options: ["100 ms", "250 ms", "400 ms", "600 ms"], correct: 2 },
+        { q: "To make contact, the bat must meet the ball within what distance of dead center?", options: ["1/2 inch", "1/4 inch", "1/8 inch", "1 inch"], correct: 2 },
+        { q: "How much time does the batter's eye need to send the image to the brain?", options: ["50 ms", "75 ms", "100 ms", "150 ms"], correct: 2 },
+        { q: "After seeing the ball, how long does the brain take to process speed and location?", options: ["25 ms", "75 ms", "100 ms", "150 ms"], correct: 1 },
+        { q: "By the time the brain processes location, how far has the ball already traveled?", options: ["5 feet", "14 feet", "25 feet", "60 feet"], correct: 1 },
+        { q: "How much time does the batter have to decide whether to swing or let it go?", options: ["10 ms", "25 ms", "50 ms", "100 ms"], correct: 1 },
+        { q: "Once the decision to swing is made, how long does it take to pick a swing pattern?", options: ["50 ms", "100 ms", "150 ms", "200 ms"], correct: 1 },
+        { q: "When the batter is ready to swing, how far is the ball from the plate?", options: ["10 feet", "25 feet", "40 feet", "50 feet"], correct: 1 },
+        { q: "How much energy does a 2-pound bat deliver to the ball?", options: ["Up to 5 horsepower", "Up to 9 horsepower", "Up to 15 horsepower", "Up to 2 horsepower"], correct: 1 },
+        { q: "After how many milliseconds of a swing can it 'no longer be checked'?", options: ["50 ms", "75 ms", "100 ms", "150 ms"], correct: 2 },
+        { q: "If a right-handed batter is 7 milliseconds late, the ball will fly foul past...", options: ["Third base", "The pitcher", "First base", "The catcher"], correct: 2 },
+        { q: "Most decisions are based on info collected in the first ___ ms of flight.", options: ["50", "100", "200", "300"], correct: 1 },
+        { q: "In the 1880s, how far was the pitcher's rubber from the plate?", options: ["60 feet, 6 inches", "55 feet", "50 feet", "45 feet"], correct: 2 },
+        { q: "A Randy Johnson-style pitch in the 1880s would reach the plate in...", options: ["400 ms", "305 ms", "225 ms", "100 ms"], correct: 1 },
+        { type: "order", q: "FINAL CHALLENGE: Drag events into chronological order (Top = Earliest).", items: ["Eye sends image to brain", "Brain processes location", "Decision to swing", "Brain picks swing pattern", "Signal to leg muscles", "Physical swing begins"] }
+    ];
+
+    let currentIdx = -1; // -1 is start screen
+    let answers = {};
+
+    function startQuiz() {
+        const name = document.getElementById('student-name').value;
+        if (name.trim().split(' ').length < 2) {
+            alert("Please use First and Last name."); return;
+        }
+        currentIdx = 0;
+        showScreen('screen-quiz');
+        renderCurrent();
+        updateNav();
+    }
+
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function updateNav() {
+        const prev = document.getElementById('prev-btn');
+        const next = document.getElementById('next-btn');
+        
+        prev.classList.toggle('disabled', currentIdx <= 0);
+        next.classList.toggle('disabled', currentIdx === -1);
+        
+        if (currentIdx === questions.length - 1) {
+            next.innerHTML = "✓"; // Show checkmark on last question
+        } else {
+            next.innerHTML = "&#10095;";
+        }
+    }
+
+    function nav(dir) {
+        if (currentIdx === -1) return;
+        if (dir === -1 && currentIdx > 0) {
+            currentIdx--;
+            renderCurrent();
+        } else if (dir === 1) {
+            if (currentIdx < questions.length - 1) {
+                currentIdx++;
+                renderCurrent();
+            } else {
+                processResults();
+            }
+        }
+        updateNav();
+    }
+
+    function renderCurrent() {
+        const content = document.getElementById('question-content');
+        const q = questions[currentIdx];
+        document.getElementById('quiz-header').innerText = `Question ${currentIdx + 1} of ${questions.length}`;
+
+        if (q.type === 'order') {
+            content.innerHTML = `
+                <p class="instruction"><strong>${q.q}</strong></p>
+                <div class="order-list" id="sortable-list">
+                    ${q.items.map((it, i) => `<div class="order-item" draggable="true" id="ord-${i}">${it}</div>`).join('')}
+                </div>`;
+            initDrag();
+        } else {
+            content.innerHTML = `
+                <p class="instruction"><strong>Select the best answer based on the text.</strong></p>
+                <p class="question-text">${q.q}</p>
+                ${q.options.map((opt, i) => `
+                    <div class="option-item ${answers[currentIdx] == i ? 'selected' : ''}" onclick="selectOpt(${i})">
+                        <input type="radio" name="q" value="${i}" ${answers[currentIdx] == i ? 'checked' : ''}>
+                        <span>${opt}</span>
+                    </div>
+                `).join('')}
+            `;
+        }
+    }
+
+    function selectOpt(i) {
+        answers[currentIdx] = i;
+        renderCurrent();
+    }
+
+    function initDrag() {
+        const list = document.getElementById('sortable-list');
+        let dragged;
+        list.addEventListener('dragstart', e => dragged = e.target);
+        list.addEventListener('dragover', e => e.preventDefault());
+        list.addEventListener('drop', e => {
+            e.preventDefault();
+            if (e.target.className === 'order-item' && e.target !== dragged) {
+                const all = Array.from(list.children);
+                const tIdx = all.indexOf(e.target);
+                const dIdx = all.indexOf(dragged);
+                tIdx > dIdx ? list.insertBefore(dragged, e.target.nextSibling) : list.insertBefore(dragged, e.target);
+            }
+        });
+    }
+
+    function processResults() {
+        let score = 0;
+        questions.forEach((q, i) => {
+            if (q.type !== 'order' && answers[i] == q.correct) score++;
+        });
+        // Check ordering (bonus point if first item is correct)
+        const order = Array.from(document.querySelectorAll('.order-item')).map(el => el.innerText);
+        if (order[0].includes("Eye sends")) score++;
+
+        const pct = Math.round((score / questions.length) * 100);
+        currentIdx = -1;
+        document.getElementById('quiz-header').innerText = "Game Over";
+        document.getElementById('res-name').innerText = document.getElementById('student-name').value;
+        document.getElementById('res-points').innerText = `${score} / ${questions.length} Points`;
+        document.getElementById('res-percent').innerText = pct + "%";
+        document.getElementById('res-bar').style.width = pct + "%";
+        
+        showScreen('screen-result');
+        document.getElementById('next-btn').classList.add('disabled');
+        document.getElementById('prev-btn').classList.add('disabled');
+    }
+</script>
+</body>
+</html>
